@@ -53,7 +53,7 @@ Views.rounds = function (root) {
         if (!confirm(t('Lock rounds? Cup numbers will be assigned at random.'))) return;
         State.update(function (s) {
           s.rounds = d.rounds.map(function (r) { return r.slice(); });
-          s.cups = {}; s.letters = {};
+          s.cups = {}; s.letters = {}; s.helperPins = {};
           s.rounds.forEach(function (r, i) { s.cups[i + 1] = shuffle(r); });
         });
         App.draftRounds = null; App.tab = 'grind'; App.render();
@@ -71,17 +71,28 @@ Views.rounds = function (root) {
     h('button', { onclick: build }, d.rounds ? (d.mode === 'manual' ? t('Start over') : t('Rebuild')) : (d.mode === 'manual' ? t('Start with a random split') : t('Preview'))),
     preview));
 
+  function shuffleBtn(k) {
+    var done = !!ev.letters[k];
+    return h('div', { class: 'row wrap' },
+      h('button', { onclick: function () { App.helperRound = k; App.helperDraft = null; App.go('#helper'); } },
+        done ? t('Helper shuffle ✓ (open)') : t('Hand to helper to shuffle')));
+  }
+
   function locked() {
     var hasBallots = ev.ballots.length > 0;
     return h('section', null, h('h2', null, t('Rounds')),
       h('p', { class: 'ok' }, t('Rounds locked ✓. Cup numbers are on the Grind tab.')),
       ev.rounds.map(function (r, i) {
         return h('div', { class: 'card' }, h('b', null, t('Round') + ' ' + (i + 1)),
-          h('ul', { class: 'plain' }, r.map(function (id) { return h('li', null, State.coffee(id).label); })));
+          h('ul', { class: 'plain' }, r.map(function (id) { return h('li', null, State.coffee(id).label); })),
+          shuffleBtn(i + 1));
       }),
+      State.hasFinal() ? h('div', { class: 'card' }, h('b', null, t('Final')),
+        h('ul', { class: 'plain' }, ev.cups.F.map(function (id) { return h('li', null, State.coffee(id).label); })),
+        shuffleBtn('F')) : null,
       h('button', { class: 'danger', disabled: hasBallots, onclick: function () {
         if (!confirm(t('Unlock rounds? Cup numbers and helper mappings are cleared.'))) return;
-        State.update(function (s) { s.rounds = null; s.cups = {}; s.letters = {}; s.finalists = null; });
+        State.update(function (s) { s.rounds = null; s.cups = {}; s.letters = {}; s.helperPins = {}; s.finalists = null; });
       } }, t('Unlock rounds')),
       hasBallots ? h('small', null, ' ' + t('Not possible once ballots exist.')) : null);
   }

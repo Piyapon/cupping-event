@@ -32,7 +32,7 @@ var State = (function () {
     ev = Object.assign({
       id: uid(), name: '', date: new Date().toISOString().slice(0, 10),
       R: 4, N: 6, F: 6, expandFinal: false, min: 1, max: 2, ptsAroma: 1, ptsTaste: 2, pin: '',
-      participants: [], coffees: [], rounds: null, cups: {}, letters: {}, ballots: [], closed: {},
+      participants: [], coffees: [], rounds: null, cups: {}, letters: {}, helperPins: {}, ballots: [], closed: {},
       importLog: [], finalists: null, normalize: false, pick: [], resolutions: {}
     }, cfg || {});
     save();

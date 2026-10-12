@@ -1,21 +1,17 @@
-/* Helper (shuffler) screen: letter -> cup number per round (SPEC 4). Route #helper. */
+/* Helper (shuffler) screen: letter -> cup number for ONE round (SPEC 4). Route #helper.
+ * Opened from the Rounds tab. The helper sets their own PIN when saving; leaving a locked
+ * round needs that PIN, so the event master cannot peek at the shuffle. */
 var Views = window.Views || (window.Views = {});
 
 Views.helper = function (root) {
   var ev = State.ev;
-  function leave() {
-    if (ev.pin) {
-      var p = prompt(t('Master PIN to leave helper mode'));
-      if (p === null) return;
-      if (p !== ev.pin) { toast(t('Wrong PIN')); return; }
-    }
-    App.go('#');
-  }
-  var head = h('header', { class: 'bar' }, h('b', null, t('Helper')), h('span', { class: 'grow' }, ev.name),
-    h('button', { onclick: leave }, t('Done')));
+  if (!ev.helperPins) ev.helperPins = {};
+  function exit() { App.helperDraft = null; App.go('#'); }
+  var head = h('header', { class: 'bar' }, h('b', null, t('Helper')), h('span', { class: 'grow' }, ev.name));
   root.appendChild(head);
 
   if (!ev.rounds) {
+    head.appendChild(h('button', { onclick: exit }, t('Back')));
     return root.appendChild(h('main', null, h('p', { class: 'warn' }, t('The master has not locked rounds yet.'))));
   }
   var keys = State.roundKeys().concat(State.hasFinal() ? ['F'] : []);
@@ -24,22 +20,35 @@ Views.helper = function (root) {
 
   var letters = State.lettersFor(k), n = letters.length;
   var draft = App.helperDraft && App.helperDraft.k === k ? App.helperDraft.map : null;
-  if (!draft) { draft = {}; App.helperDraft = { k: k, map: draft }; }
+  if (!draft) { draft = {}; App.helperDraft = { k: k, map: draft, pin: '', pin2: '' }; }
+  var hd = App.helperDraft;
   var isLocked = !!ev.letters[k];
+  var title = k === 'F' ? t('Final') : t('Round') + ' ' + k;
 
-  var tabs = h('div', { class: 'tabs' }, keys.map(function (key) {
-    return h('button', { class: key === k ? 'on' : '', onclick: function () { App.helperRound = key; App.render(); } },
-      (key === 'F' ? t('Final') : key) + (ev.letters[key] ? ' ✓' : ''));
-  }));
+  function askPin() {
+    var pin = ev.helperPins[k];
+    if (!pin) return true;
+    var p = prompt(t('Helper PIN to continue'));
+    if (p === null) return false;
+    if (p !== pin) { toast(t('Wrong PIN')); return false; }
+    return true;
+  }
 
-  var main = h('main', null, tabs);
+  var main = h('main', null, h('h2', null, title));
   if (isLocked) {
+    head.appendChild(h('button', { onclick: function () { if (askPin()) exit(); } }, t('Done')));
     main.appendChild(h('p', { class: 'ok' }, t('Locked ✓. Letters are mapped. Nothing more to do for this round.')));
+    main.appendChild(h('p', { class: 'note' }, t('Enter your PIN to hand the device back.')));
     main.appendChild(h('button', { class: 'danger', disabled: State.ballotsFor(k).length > 0, onclick: function () {
+      if (!askPin()) return;
       if (!confirm(t('Clear this mapping and redo it?'))) return;
-      State.update(function (s) { delete s.letters[k]; });
+      State.update(function (s) { delete s.letters[k]; if (s.helperPins) delete s.helperPins[k]; });
     } }, t('Redo mapping')));
   } else {
+    head.appendChild(h('button', { onclick: function () {
+      if (!confirm(t('Leave without saving? The shuffle will be discarded.'))) return;
+      exit();
+    } }, t('Cancel')));
     var nums = []; for (var i = 1; i <= n; i++) nums.push(i);
     var used = {}, dup = false;
     letters.forEach(function (l) { var v = draft[l]; if (v) { if (used[v]) dup = true; used[v] = true; } });
@@ -57,8 +66,19 @@ Views.helper = function (root) {
           draft[l] || '', function (v) { draft[l] = v ? +v : 0; App.render(); }));
     })));
     if (dup) main.appendChild(h('p', { class: 'warn' }, t('A number is used more than once.')));
+    main.appendChild(h('h3', null, t('Your PIN')));
+    main.appendChild(h('p', { class: 'note' }, t('Choose a PIN (4+ digits) that only you know. It is needed to leave this screen after saving.')));
+    main.appendChild(field(t('PIN'), h('input', { type: 'password', inputmode: 'numeric', autocomplete: 'off', value: hd.pin,
+      oninput: function (e) { hd.pin = e.target.value; }, onchange: function () { App.render(); } })));
+    main.appendChild(field(t('Repeat PIN'), h('input', { type: 'password', inputmode: 'numeric', autocomplete: 'off', value: hd.pin2,
+      oninput: function (e) { hd.pin2 = e.target.value; }, onchange: function () { App.render(); } })));
+    if (hd.pin && hd.pin2 && hd.pin !== hd.pin2) main.appendChild(h('p', { class: 'warn' }, t('PINs do not match.')));
     main.appendChild(h('button', { class: 'primary', disabled: !complete, onclick: function () {
-      State.update(function (s) { s.letters[k] = JSON.parse(JSON.stringify(draft)); });
+      if (!/^\d{4,}$/.test(hd.pin) || hd.pin !== hd.pin2) { toast(t('Set a matching PIN of 4+ digits')); return; }
+      State.update(function (s) {
+        if (!s.helperPins) s.helperPins = {};
+        s.letters[k] = JSON.parse(JSON.stringify(draft)); s.helperPins[k] = hd.pin;
+      });
       App.helperDraft = null; toast(t('Saved and locked'));
     } }, t('Save & lock')));
   }

@@ -55,8 +55,6 @@ Views.data = function (root) {
       } }, t('Export with photos')),
       h('button', { onclick: function () { fileIn.click(); } }, t('Import event file')), fileIn,
       h('button', { onclick: function () { download(slug + '-results.csv', resultsCsv(), 'text/csv'); } }, t('Export results CSV'))),
-    h('h3', null, t('Hand to helper')),
-    h('button', { onclick: function () { App.go('#helper'); } }, t('Open helper mode')),
     h('h3', null, t('Reset event')),
     confirmName,
     h('button', { class: 'danger', onclick: function () {

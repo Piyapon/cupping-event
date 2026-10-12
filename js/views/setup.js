@@ -98,7 +98,7 @@ Views.setup = function (root, creating) {
       field(t('Aroma like points'), num('ptsAroma', 0, 20)),
       field(t('Taste like points'), num('ptsTaste', 0, 20))),
     field(t('Master PIN (optional)'), h('input', { type: 'password', inputmode: 'numeric', value: o.pin, autocomplete: 'off',
-      onchange: function (e) { set('pin', e.target.value); } }), t('Required to see cup mappings and to leave helper mode')),
+      onchange: function (e) { set('pin', e.target.value); } }), t('Required to see cup mappings')),
     h('h3', null, t('Participants')),
     plist,
     h('div', { class: 'row' }, nameInput, h('button', { onclick: addParticipant }, t('Add'))),

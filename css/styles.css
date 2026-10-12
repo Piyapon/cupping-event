@@ -15,6 +15,8 @@ small, .sub, .note, .muted { color: var(--muted); }
 .grow { flex: 1; min-width: 0; }
 .row { display: flex; gap: .5rem; align-items: center; margin: .35rem 0; }
 .row.wrap { flex-wrap: wrap; }
+.row > select { width: auto; flex: 0 1 11rem; min-width: 5rem; max-width: 55%; }
+.row > .grow { flex: 1 1 8rem; }
 .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; }
 .center { text-align: center; }
 .plain { list-style: none; padding: 0; margin: .25rem 0; }

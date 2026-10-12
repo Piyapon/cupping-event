@@ -68,7 +68,7 @@ Views.finalists = function (root) {
     confirmed
       ? h('button', { class: 'danger', disabled: State.ballotsFor('F').length > 0 || !!ev.letters.F, onclick: function () {
           if (!confirm(t('Re-open the finalist choice? The final cups are cleared.'))) return;
-          State.update(function (s) { s.finalists = null; delete s.cups.F; delete s.letters.F; });
+          State.update(function (s) { s.finalists = null; delete s.cups.F; delete s.letters.F; if (s.helperPins) delete s.helperPins.F; });
           App.edited = null; App.reproposed = true;
         } }, t('Change finalists'))
       : h('div', { class: 'row wrap' },
@@ -76,7 +76,7 @@ Views.finalists = function (root) {
           State.update(function (s) {
             s.finalists = list.map(function (f) { return Object.assign({}, f); });
             s.cups.F = shuffle(list.map(function (f) { return f.id; }));
-            delete s.letters.F;
+            delete s.letters.F; if (s.helperPins) delete s.helperPins.F;
           });
           App.edited = null; App.reproposed = false; App.tab = 'grind'; App.render();
         } }, t('Confirm finalists')),
