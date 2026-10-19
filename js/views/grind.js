@@ -29,9 +29,6 @@ Views.grind = function (root) {
     var actions = [];
     if (!editing) {
       actions.push(h('button', { disabled: hasBallots || !!ev.letters[k], onclick: function () { App.editCups = k; App.cupDraft = cups.slice(); App.render(); } }, t('Edit cup numbers')));
-      actions.push(h('button', { disabled: hasBallots || !!ev.letters[k], onclick: function () {
-        State.update(function (s) { s.cups[k] = shuffle(s.cups[k]); });
-      } }, t('Reshuffle')));
       if (ev.letters[k]) actions.push(h('small', null, t('Cups cannot change after the helper has mapped letters.')));
     } else {
       actions.push(h('button', { class: 'primary', onclick: function () {

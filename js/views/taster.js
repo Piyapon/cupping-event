@@ -58,7 +58,8 @@ Views.taster = function (root) {
     d = App.draftBallot = {
       k: k, me: st.me,
       a: existing ? existing.a.slice() : [], t: existing && existing.t ? existing.t.slice() : [],
-      s: existing && existing.s ? existing.s : 'B'
+      s: existing && existing.s ? existing.s : 'B',
+      c: existing && existing.c ? Object.assign({}, existing.c) : {}
     };
   }
 
@@ -93,10 +94,43 @@ Views.taster = function (root) {
       }))));
   }
 
+  /** Small dialog to write a note for one cup; empty text removes it. */
+  function editNote(l) {
+    var max = CupScoring.COMMENT_MAX;
+    var count = h('small', null);
+    var inp = h('input', { type: 'text', maxlength: max, value: d.c[l] || '', placeholder: t('e.g. smells like grass'),
+      oninput: function () { count.textContent = inp.value.length + '/' + max; } });
+    count.textContent = inp.value.length + '/' + max;
+    function close() { box.remove(); }
+    function save(text) {
+      text = text.trim().slice(0, max);
+      if (text) d.c[l] = text; else delete d.c[l];
+      close(); App.render();
+    }
+    inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') save(inp.value); if (e.key === 'Escape') close(); });
+    var box = h('div', { class: 'overlay dialog' }, h('div', { class: 'card' },
+      h('h3', null, t('Note for cup') + ' ' + l), inp, count,
+      h('div', { class: 'row wrap' },
+        h('button', { class: 'primary', onclick: function () { save(inp.value); } }, t('Save')),
+        d.c[l] ? h('button', { onclick: function () { save(''); } }, t('Clear')) : null,
+        h('button', { onclick: close }, t('Cancel')))));
+    document.body.appendChild(box);
+    inp.focus();
+  }
+
+  main.appendChild(h('div', { class: 'card' }, h('h3', null, t('Notes')),
+    h('small', null, t('Optional: jot a note for any cup (50 characters). Shown at the reveal.')),
+    h('ul', { class: 'plain' }, letters.map(function (l) {
+      return h('li', { class: 'row note-row' }, h('span', { class: 'letter' }, l),
+        d.c[l] ? h('span', { class: 'note-text' }, d.c[l]) : h('span', { class: 'note-text muted' }, '—'),
+        h('button', { 'aria-label': t('Edit note for cup') + ' ' + l, onclick: function () { editNote(l); } }, '✏️'));
+    }))));
+
   function submit(aromaOnly) {
     var b = { v: 1, e: cfg.id, p: st.me, r: k, a: d.a.slice().sort() };
     if (!aromaOnly) b.t = d.t.slice().sort();
     if (k !== 'F') b.s = d.s;
+    if (Object.keys(d.c).length) b.c = Object.assign({}, d.c);
     var v = CupScoring.validateBallot(b, ctx);
     if (!v.ok) { toast(v.errors[0]); return; }
     st.ballots = st.ballots.filter(function (x) { return !(x.e === cfg.id && x.p === b.p && x.r === b.r); }).concat([b]);

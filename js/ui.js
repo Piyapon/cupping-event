@@ -45,6 +45,18 @@ function selectEl(options, value, onchange, attrs) {
   }));
 }
 
+/** Masked PIN dialog. Calls onOk(value) on OK / Enter; Cancel just closes. */
+function askPin(message, onOk) {
+  var inp = h('input', { type: 'password', inputmode: 'numeric', autocomplete: 'off', placeholder: 'PIN' });
+  function close() { box.remove(); }
+  function ok() { var v = inp.value; close(); onOk(v); }
+  inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') ok(); if (e.key === 'Escape') close(); });
+  var box = h('div', { class: 'overlay dialog' }, h('div', { class: 'card' }, h('p', null, message), inp,
+    h('div', { class: 'row wrap' }, h('button', { class: 'primary', onclick: ok }, t('OK')), h('button', { onclick: close }, t('Cancel')))));
+  document.body.appendChild(box);
+  inp.focus();
+}
+
 function download(filename, text, mime) {
   var a = h('a', { href: URL.createObjectURL(new Blob([text], { type: mime || 'text/plain' })), download: filename });
   document.body.appendChild(a); a.click(); a.remove();

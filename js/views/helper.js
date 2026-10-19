@@ -1,6 +1,7 @@
 /* Helper (shuffler) screen: letter -> cup number for ONE round (SPEC 4). Route #helper.
- * Opened from the Rounds tab. The helper sets their own PIN when saving; leaving a locked
- * round needs that PIN, so the event master cannot peek at the shuffle. */
+ * Opened from the Rounds tab. The helper sets their own PIN when saving; redoing a locked
+ * mapping needs that PIN, so the event master cannot peek at the shuffle. Leaving a locked
+ * round needs the master PIN, so the helper cannot go back and see which coffees were in it. */
 var Views = window.Views || (window.Views = {});
 
 Views.helper = function (root) {
@@ -25,24 +26,22 @@ Views.helper = function (root) {
   var isLocked = !!ev.letters[k];
   var title = k === 'F' ? t('Final') : t('Round') + ' ' + k;
 
-  function askPin() {
-    var pin = ev.helperPins[k];
-    if (!pin) return true;
-    var p = prompt(t('Helper PIN to continue'));
-    if (p === null) return false;
-    if (p !== pin) { toast(t('Wrong PIN')); return false; }
-    return true;
+  /** Masked PIN check; runs then() only when the entered PIN matches (no PIN set = pass). */
+  function checkPin(pin, message, then) {
+    if (!pin) return then();
+    askPin(message, function (v) { if (v === pin) then(); else toast(t('Wrong PIN')); });
   }
 
   var main = h('main', null, h('h2', null, title));
   if (isLocked) {
-    head.appendChild(h('button', { onclick: function () { if (askPin()) exit(); } }, t('Done')));
+    head.appendChild(h('button', { onclick: function () { checkPin(ev.pin, t('Event master PIN to leave'), exit); } }, t('Done')));
     main.appendChild(h('p', { class: 'ok' }, t('Locked ✓. Letters are mapped. Nothing more to do for this round.')));
-    main.appendChild(h('p', { class: 'note' }, t('Enter your PIN to hand the device back.')));
+    main.appendChild(h('p', { class: 'note' }, t('Hand the device back to the event master. They enter their PIN to leave.')));
     main.appendChild(h('button', { class: 'danger', disabled: State.ballotsFor(k).length > 0, onclick: function () {
-      if (!askPin()) return;
-      if (!confirm(t('Clear this mapping and redo it?'))) return;
-      State.update(function (s) { delete s.letters[k]; if (s.helperPins) delete s.helperPins[k]; });
+      checkPin(ev.helperPins[k], t('Helper PIN to redo'), function () {
+        if (!confirm(t('Clear this mapping and redo it?'))) return;
+        State.update(function (s) { delete s.letters[k]; if (s.helperPins) delete s.helperPins[k]; });
+      });
     } }, t('Redo mapping')));
   } else {
     head.appendChild(h('button', { onclick: function () {
@@ -67,7 +66,7 @@ Views.helper = function (root) {
     })));
     if (dup) main.appendChild(h('p', { class: 'warn' }, t('A number is used more than once.')));
     main.appendChild(h('h3', null, t('Your PIN')));
-    main.appendChild(h('p', { class: 'note' }, t('Choose a PIN (4+ digits) that only you know. It is needed to leave this screen after saving.')));
+    main.appendChild(h('p', { class: 'note' }, t('Choose a PIN (4+ digits) that only you know. It is needed to redo the mapping after saving.')));
     main.appendChild(field(t('PIN'), h('input', { type: 'password', inputmode: 'numeric', autocomplete: 'off', value: hd.pin,
       oninput: function (e) { hd.pin = e.target.value; }, onchange: function () { App.render(); } })));
     main.appendChild(field(t('Repeat PIN'), h('input', { type: 'password', inputmode: 'numeric', autocomplete: 'off', value: hd.pin2,

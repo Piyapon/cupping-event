@@ -74,8 +74,10 @@ Views.rounds = function (root) {
   function shuffleBtn(k) {
     var done = !!ev.letters[k];
     return h('div', { class: 'row wrap' },
-      h('button', { onclick: function () { App.helperRound = k; App.helperDraft = null; App.go('#helper'); } },
-        done ? t('Helper shuffle ✓ (open)') : t('Hand to helper to shuffle')));
+      h('button', { disabled: !ev.pin, onclick: function () { App.helperRound = k; App.helperDraft = null; App.go('#helper'); } },
+        done ? t('Helper shuffle ✓ (open)') : t('Hand to helper to shuffle')),
+      ev.pin ? null : h('small', { class: 'warn' }, t('Set a master PIN in Setup first. The helper needs it to hand the device back.')),
+      ev.pin ? null : h('button', { onclick: function () { App.tab = 'setup'; App.render(); } }, t('Go to setup')));
   }
 
   function locked() {

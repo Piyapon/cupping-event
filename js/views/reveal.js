@@ -12,6 +12,14 @@ var Reveal = (function () {
     });
   }
 
+  /** Taster notes left on cup letter l in round k, as "Name: note" lines (null when none). */
+  function comments(k, l) {
+    var lines = State.ballotsFor(k).filter(function (b) { return b.c && b.c[l]; }).map(function (b) {
+      return h('div', null, h('b', null, State.name(b.p) + ':'), ' “' + b.c[l] + '”');
+    });
+    return lines.length ? h('div', { class: 'likes' }, h('b', null, '💬 ' + t('Comments')), lines) : null;
+  }
+
   function split(ballots) {
     var n = { W: 0, B: 0, S: 0 };
     ballots.forEach(function (b) { if (n[b.s] !== undefined) n[b.s]++; });
@@ -76,14 +84,20 @@ var Reveal = (function () {
       return h('div', null, h('div', { class: 'giant' }, s.e.letter), coffeeCard(c),
         h('div', { class: 'likes' }, h('b', null, t('Aroma') + ' (' + s.e.aroma + ')'), ' ', names(s.e.aromaBy)),
         h('div', { class: 'likes' }, h('b', null, t('Taste') + ' (' + s.e.taste + ')'), ' ', names(s.e.tasteBy)),
-        h('div', { class: 'points' }, s.e.points + ' ' + t('pts')));
+        h('div', { class: 'points' }, s.e.points + ' ' + t('pts')),
+        comments(s.k, s.e.letter));
     }
     if (s.type === 'summary') {
       var top = s.ranked[0], topTies = s.ranked.filter(function (e) { return CupScoring.compareChain(e, top, {}) === 0; });
       var last = s.ranked[s.ranked.length - 1];
+      var fins = State.ev.finalists ? s.ranked.filter(function (e) {
+        return State.ev.finalists.some(function (f) { return f.id === e.id; });
+      }) : null;
       return h('div', null, h('h2', { class: 'giant2' }, t('Round') + ' ' + s.k),
         h('div', { class: 'likes' }, h('b', null, topTies.length > 1 ? t('Co-winners') : t('Winner')), ' ',
           topTies.map(function (e) { return State.coffee(e.id).label + ' (' + e.points + ')'; }).join(' · ')),
+        fins ? h('div', { class: 'likes' }, h('b', null, t('To the final')), ' ',
+          fins.length ? fins.map(function (e) { return State.coffee(e.id).label + ' (' + e.points + ')'; }).join(' · ') : '—') : null,
         h('div', { class: 'likes' }, h('b', null, t('Last place')), ' ', State.coffee(last.id).label + ' (' + last.points + ')'),
         h('div', { class: 'likes' }, h('b', null, t('Strength')), ' ', t(s.r.strength), ' — ', split(s.r.ballots)),
         h('div', { class: 'likes' }, h('b', null, t('Voters')), ' ', s.r.scored.voters));
@@ -99,7 +113,8 @@ var Reveal = (function () {
       return h('div', null, h('div', { class: 'giant' }, '#' + s.position), coffeeCard(c2),
         h('div', { class: 'likes' }, h('b', null, t('Taste') + ' (' + s.e.taste + ')'), ' ', names(s.e.tasteBy)),
         h('div', { class: 'likes' }, h('b', null, t('Aroma') + ' (' + s.e.aroma + ')'), ' ', names(s.e.aromaBy)),
-        s.note ? h('div', { class: 'note' }, s.note) : null);
+        s.note ? h('div', { class: 'note' }, s.note) : null,
+        comments('F', s.e.letter));
     }
     return statsSlide(s);
   }

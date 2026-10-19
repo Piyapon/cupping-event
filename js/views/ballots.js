@@ -78,7 +78,7 @@ Views.ballots = function (root) {
   var list = h('ul', { class: 'plain' }, ev.participants.map(function (p) {
     var b = bs.filter(function (x) { return x.p === p.code; })[0];
     return h('li', { class: 'row' }, h('span', { class: 'grow' }, p.name),
-      b ? h('span', { class: 'ok' }, '✓' + (b.t ? '' : ' ' + t('aroma only'))) : h('span', { class: 'muted' }, '—'));
+      b ? h('span', { class: 'ok' }, '✓' + (b.t ? '' : ' ' + t('aroma only')) + (b.c ? ' 💬' + Object.keys(b.c).length : '')) : h('span', { class: 'muted' }, '—'));
   }));
 
   root.appendChild(h('section', null,

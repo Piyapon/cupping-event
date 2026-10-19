@@ -13,6 +13,7 @@
 
   var STRENGTH_RANK = { weak: 0, balanced: 1, strong: 2 };
   var STRENGTH_CODE = { W: 'weak', B: 'balanced', S: 'strong' };
+  var COMMENT_MAX = 50;
 
   // ---------- ballots ----------
 
@@ -46,6 +47,14 @@
     if (ballot.s !== undefined && ballot.s !== null) {
       if (ballot.r === 'F') errors.push('final ballots have no strength vote');
       else if (!STRENGTH_CODE[ballot.s]) errors.push('bad strength "' + ballot.s + '"');
+    }
+    if (ballot.c !== undefined && ballot.c !== null) {
+      if (typeof ballot.c !== 'object' || Array.isArray(ballot.c)) errors.push('comments must be an object');
+      else Object.keys(ballot.c).forEach(function (l) {
+        var c = ballot.c[l];
+        if (ctx.letters.indexOf(l) < 0) errors.push('comment: unknown cup "' + l + '"');
+        else if (typeof c !== 'string' || !c.length || c.length > COMMENT_MAX) errors.push('comment ' + l + ': 1-' + COMMENT_MAX + ' characters');
+      });
     }
     return { ok: errors.length === 0, errors: errors };
   }
@@ -325,7 +334,7 @@
   }
 
   var api = {
-    validateBallot: validateBallot, addBallot: addBallot,
+    COMMENT_MAX: COMMENT_MAX, validateBallot: validateBallot, addBallot: addBallot,
     roundStrength: roundStrength, scoreRound: scoreRound,
     compareChain: compareChain, sortByChain: sortByChain,
     votersWarning: votersWarning, selectFinalists: selectFinalists,

@@ -186,6 +186,20 @@
     eq(S.addBallot([], ballot('P1', 1, [], ['A']), CTX).status, 'rejected', 'rejected at import');
   });
 
+  test('Per-cup comments: optional, known cups, 1-50 chars, ignored by scoring', function () {
+    function withC(c) { return Object.assign(ballot('P1', 1, ['A'], ['A'], 'B'), { c: c }); }
+    ok(S.validateBallot(ballot('P1', 1, ['A'], ['A'], 'B'), CTX).ok, 'no comments is valid');
+    ok(S.validateBallot(withC({ A: 'grass', B: 'cut grass' }), CTX).ok, 'comment on a liked and an unliked cup');
+    ok(!S.validateBallot(withC({ Z: 'grass' }), CTX).ok, 'unknown cup');
+    ok(!S.validateBallot(withC({ A: new Array(52).join('x') }), CTX).ok, '51 chars is too long');
+    ok(S.validateBallot(withC({ A: new Array(51).join('x') }), CTX).ok, '50 chars is fine');
+    ok(!S.validateBallot(withC({ A: 5 }), CTX).ok, 'non-string');
+    ok(!S.validateBallot(withC({ A: '' }), CTX).ok, 'empty string');
+    ok(!S.validateBallot(withC(['grass']), CTX).ok, 'array instead of object');
+    var r = S.scoreRound(1, [withC({ B: 'grass' })], { A: 'k1', B: 'k2' });
+    eq(r.coffees.map(function (x) { return x.points; }), [3, 0], 'comments do not score');
+  });
+
   test('Round strength: majority, tie -> balanced', function () {
     eq(S.roundStrength([{ s: 'S' }, { s: 'S' }, { s: 'B' }]), 'strong');
     eq(S.roundStrength([{ s: 'W' }, { s: 'S' }]), 'balanced');

@@ -55,7 +55,7 @@ All values are inputs. Nothing is hard-coded.
 | Likes per phase | min/max per taster per phase | 1 / 2 |
 | Points | aroma like = 1, taste like = 2 (configurable) | 1 / 2 |
 | Participants | list of names + short letter code; editable mid-event | — |
-| Master PIN (optional) | hides cup mappings until reveal | — |
+| Master PIN | hides cup mappings until reveal; required before handing the device to the helper (they need it to hand back) | — |
 
 ### 3.1 Coffee record
 
@@ -90,7 +90,7 @@ The master picks a mode, previews the result, adjusts, then **locks rounds**:
 3. **Balanced**: maximize diversity of the chosen attribute within each round (stratified distribution).
 4. **Manual**: move coffees between rounds.
 
-After locking, each coffee in a round gets a **cup number 1…N**. This is random by default and editable. The **Grind screen** shows the master: "Round k: cup 1 = …, cup 2 = …".
+After locking, each coffee in a round gets a **cup number 1…N**. This is random by default and editable via **Edit cup numbers** (no one-tap reshuffle, so the assignment can't be lost by accident). The **Grind screen** shows the master: "Round k: cup 1 = …, cup 2 = …".
 
 ---
 
@@ -102,7 +102,8 @@ Per round, Helper screen:
 - Shows letters A…N, each with a cup-number dropdown.
 - **Shuffle for me** fills a random permutation; the helper places cups to match and verifies the numbers underneath.
 - Validation: each number used exactly once.
-- **Save & lock** stores mapping `letter → cup number`. The master can't view it before reveal (PIN-protected if a PIN is set).
+- **Save & lock** stores mapping `letter → cup number`, protected by a helper-chosen PIN. The master can't view it before reveal.
+- Opened from the Rounds tab, which needs a master PIN to be set. Leaving the locked helper screen (**Done**) needs the **master** PIN, so the helper can't go back and see which coffees were in the round. **Redo mapping** needs the **helper** PIN. All PIN prompts are masked.
 - Coffee at a letter = `letter → cup number → coffee`.
 
 The same flow applies to the final round (final coffees get cup numbers 1…F on the grind screen, then the helper maps letters).
@@ -122,6 +123,7 @@ The same flow applies to the final round (final coffees get cup numbers 1…F on
 - **Round strength**: Weak / **Balanced** (default) / Strong. Main rounds only.
 - Submit → shows a **ballot QR** + **text code** (copy button for WhatsApp).
 - A taster can submit an aroma-only ballot if they must leave; it counts what is there.
+- **Notes**: optional note per cup (✏️, max 50 characters), allowed whether or not the cup got a like. Shown at the reveal.
 - Ballots stay on the taster's device so they can re-show the QR.
 
 ### 5.3 Pass-around mode
@@ -129,8 +131,9 @@ Same screen with a "Switch participant" button. Each ballot is a separate QR/cod
 
 ### 5.4 Payload format (versioned)
 ```
-{"v":1,"e":"<eventId>","p":"<participantCode>","r":<round|"F">,"a":["A","C"],"t":["C"],"s":"B"}
+{"v":1,"e":"<eventId>","p":"<participantCode>","r":<round|"F">,"a":["A","C"],"t":["C"],"s":"B","c":{"A":"smells like grass"}}
 ```
+`c` (per-cup notes) is optional; keys must be cup letters, values 1–50 characters. Notes do not affect scoring.
 Encoded compactly (base64url). The text code has a short prefix, e.g. `CUP1:...`.
 
 ### 5.5 Master import
@@ -191,7 +194,7 @@ Inputs: rounds with scores, `F`. Output: proposed finalist list + reasons per co
 
 Step-by-step, one tap per reveal, large type for showing the room:
 
-1. **Per round**: for each cup A…N, show letter → coffee (photo, key fields) → aroma likes with names → taste likes with names → points. Then a round summary: winner, last place, strength label and vote split, voters count.
+1. **Per round**: for each cup A…N, show letter → coffee (photo, key fields) → aroma likes with names → taste likes with names → points → taster notes for that cup. Then a round summary: winner, coffees that go to the final (once finalists are confirmed), last place, strength label and vote split, voters count.
 2. **Finalists**: who goes to the final and why.
 3. **Final**: reverse order (last → first), with names of likers and tiebreak/coin flip results shown explicitly.
 4. **Stats** (Section 9).
