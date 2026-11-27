@@ -9,7 +9,7 @@ var Taster = (function () {
   /** Adopt the config from a join link; keep ballots only when it is the same event. */
   function join(cfg) {
     load();
-    if (!st || !st.cfg || st.cfg.id !== cfg.id) st = { cfg: cfg, me: null, ballots: [] };
+    if (!st || !st.cfg || st.cfg.id !== cfg.id) st = { cfg: cfg, me: null, ballots: [], drafts: {} };
     else st.cfg = cfg;
     if (st.me && !cfg.ps.some(function (p) { return p[0] === st.me; })) st.me = null;
     save();
@@ -34,7 +34,7 @@ Views.taster = function (root) {
   }
   var meName = cfg.ps.filter(function (p) { return p[0] === st.me; })[0][1];
   head.appendChild(h('span', null, meName));
-  head.appendChild(h('button', { onclick: function () { st.me = null; App.draftBallot = null; Taster.save(); App.render(); } }, t('Switch participant')));
+  head.appendChild(h('button', { onclick: function () { st.me = null; Taster.save(); App.render(); } }, t('Switch participant')));
 
   var keys = []; for (var i = 1; i <= cfg.R; i++) keys.push(i); keys.push('F');
   var k = App.tasterRound;
@@ -45,30 +45,46 @@ Views.taster = function (root) {
 
   function mine(r) { return st.ballots.filter(function (b) { return b.e === cfg.id && b.p === st.me && b.r === r; })[0]; }
 
+  // Unsubmitted picks are kept per participant and round on this device, so switching
+  // tabs, reloading or switching participant never loses them. A draft on a submitted
+  // round means "editing".
+  if (!st.drafts) st.drafts = {};
+  function draftKey(r) { return st.me + '|' + r; }
+  function hasPicks(x) { return !!x && (x.a.length || x.t.length || Object.keys(x.c).length); }
+  function unsent(r) { var x = st.drafts[draftKey(r)]; return hasPicks(x) && (!mine(r) || x.edit); }
+  function roundName(r) { return r === 'F' ? t('Final') : t('Round') + ' ' + r; }
+
   var tabs = h('div', { class: 'tabs' }, keys.map(function (key) {
-    return h('button', { class: key === k ? 'on' : '', onclick: function () { App.tasterRound = key; App.draftBallot = null; App.render(); } },
-      (key === 'F' ? t('Final') : key) + (mine(key) ? ' ✓' : ''));
+    return h('button', { class: key === k ? 'on' : '', onclick: function () {
+      if (key !== k && unsent(k)) toast(roundName(k) + ': ' + t('picks saved, not submitted yet'));
+      App.tasterRound = key; App.render();
+    } }, (key === 'F' ? t('Final') : key) + (unsent(key) ? ' •' : mine(key) ? ' ✓' : ''));
   }));
   var main = h('main', null, tabs);
   root.appendChild(main);
 
   var existing = mine(k);
-  var d = App.draftBallot;
-  if (!d || d.k !== k || d.me !== st.me) {
-    d = App.draftBallot = {
-      k: k, me: st.me,
-      a: existing ? existing.a.slice() : [], t: existing && existing.t ? existing.t.slice() : [],
-      s: existing && existing.s ? existing.s : 'B',
-      c: existing && existing.c ? Object.assign({}, existing.c) : {}
+  function fromBallot(b) {
+    return {
+      edit: !!b, a: b ? b.a.slice() : [], t: b && b.t ? b.t.slice() : [],
+      s: b && b.s ? b.s : 'B', c: b && b.c ? Object.assign({}, b.c) : {}
     };
   }
-
-  if (existing && !App.editingBallot) {
+  var d = st.drafts[draftKey(k)];
+  if (d && existing && !d.edit) { delete st.drafts[draftKey(k)]; d = null; }
+  if (existing && !d) {
     main.appendChild(h('p', { class: 'ok' }, t('Submitted ✓. Show this to the master or send the code.')));
     main.appendChild(showCode(existing));
-    main.appendChild(h('button', { onclick: function () { App.editingBallot = true; App.render(); } }, t('Edit and resubmit')));
+    main.appendChild(h('button', { onclick: function () { st.drafts[draftKey(k)] = fromBallot(existing); Taster.save(); App.render(); } }, t('Edit and resubmit')));
     return;
   }
+  if (!d) d = fromBallot(null);
+  /** Keep the draft on this device after every change, then redraw. */
+  function changed() { st.drafts[draftKey(k)] = d; Taster.save(); App.render(); }
+
+  if (unsent(k)) main.appendChild(h('p', { class: 'warn' },
+    existing ? t('Changes not submitted yet. Tap Submit at the bottom to replace your ballot.')
+      : t('Not submitted yet. Your picks are saved on this phone; tap Submit at the bottom when done.')));
 
   function toggles(list, label) {
     return h('div', { class: 'card' }, h('h3', null, label),
@@ -80,7 +96,7 @@ Views.taster = function (root) {
           if (i2 >= 0) list.splice(i2, 1);
           else if (list.length >= cfg.max) { toast(t('At most') + ' ' + cfg.max); return; }
           else list.push(l);
-          App.render();
+          changed();
         } }, l);
       })));
   }
@@ -90,7 +106,7 @@ Views.taster = function (root) {
   if (k !== 'F') {
     main.appendChild(h('div', { class: 'card' }, h('h3', null, t('Round strength')),
       h('div', { class: 'seg' }, [['W', t('Weak')], ['B', t('Balanced')], ['S', t('Strong')]].map(function (o) {
-        return h('button', { class: d.s === o[0] ? 'on' : '', onclick: function () { d.s = o[0]; App.render(); } }, o[1]);
+        return h('button', { class: d.s === o[0] ? 'on' : '', onclick: function () { d.s = o[0]; changed(); } }, o[1]);
       }))));
   }
 
@@ -105,7 +121,7 @@ Views.taster = function (root) {
     function save(text) {
       text = text.trim().slice(0, max);
       if (text) d.c[l] = text; else delete d.c[l];
-      close(); App.render();
+      close(); changed();
     }
     inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') save(inp.value); if (e.key === 'Escape') close(); });
     var box = h('div', { class: 'overlay dialog' }, h('div', { class: 'card' },
@@ -134,12 +150,13 @@ Views.taster = function (root) {
     var v = CupScoring.validateBallot(b, ctx);
     if (!v.ok) { toast(v.errors[0]); return; }
     st.ballots = st.ballots.filter(function (x) { return !(x.e === cfg.id && x.p === b.p && x.r === b.r); }).concat([b]);
-    Taster.save(); App.editingBallot = false; App.render();
+    delete st.drafts[draftKey(k)];
+    Taster.save(); App.render();
   }
   main.appendChild(h('div', { class: 'row wrap' },
     h('button', { class: 'primary', onclick: function () { submit(false); } }, t('Submit')),
     h('button', { onclick: function () { submit(true); } }, t('Submit aroma only (leaving early)'))));
-  if (existing) main.appendChild(h('button', { class: 'ghost', onclick: function () { App.editingBallot = false; App.draftBallot = null; App.render(); } }, t('Cancel')));
+  if (existing) main.appendChild(h('button', { class: 'ghost', onclick: function () { delete st.drafts[draftKey(k)]; Taster.save(); App.render(); } }, t('Cancel')));
 
   function showCode(b) {
     var code = QR.encodeBallot(b);
